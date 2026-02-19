@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CRM MATCON — Protótipo interativo</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, -apple-system, sans-serif; line-height: 1.6; color: #171717; background: #fff; min-height: 100vh; }
+    .app { max-width: 1280px; margin: 0 auto; padding: 1rem; }
+    .shell { border-radius: 1.5rem; border: 1px solid #e5e5e5; background: #fff; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+    .layout { display: flex; flex-direction: column; }
+    @media (min-width: 1024px) { .layout { flex-direction: row; } }
+    .sidebar { width: 100%; border-bottom: 1px solid #e5e5e5; padding: 1rem; background: #fff; }
+    @media (min-width: 1024px) { .sidebar { width: 18rem; border-bottom: none; border-right: 1px solid #e5e5e5; } }
+    .sidebar h2 { font-size: .7rem; color: #525252; text-transform: uppercase; letter-spacing: .05em; }
+    .sidebar .unit { font-size: 1.1rem; font-weight: 600; color: #171717; }
+    .sidebar .user { font-size: .7rem; color: #737373; margin-top: .25rem; }
+    .nav { margin-top: 1rem; display: flex; flex-direction: column; gap: .5rem; }
+    .nav-btn { display: flex; align-items: center; gap: .75rem; width: 100%; padding: .5rem .75rem; border-radius: 1rem; border: 1px solid #e5e5e5; background: #fff; font-size: .875rem; font-weight: 500; color: #262626; cursor: pointer; text-align: left; transition: background .15s, border-color .15s; }
+    .nav-btn:hover { background: #f5f5f5; }
+    .nav-btn.active { background: #4f46e5; color: #fff; border-color: #4f46e5; }
+    .nav-btn svg { width: 1rem; height: 1rem; flex-shrink: 0; }
+    .main { flex: 1; padding: 1rem; min-width: 0; }
+    .main-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: 1.25rem; }
+    .main-title-wrap .breadcrumb { font-size: .7rem; color: #525252; }
+    .main-title-wrap h1 { font-size: 1.5rem; font-weight: 600; color: #171717; }
+    .search-row { display: flex; align-items: center; gap: .5rem; }
+    .search-wrap { position: relative; }
+    .search-wrap input { width: 100%; min-width: 200px; max-width: 320px; padding: .5rem .75rem .5rem 2.25rem; border-radius: 1rem; border: 1px solid #e5e5e5; font-size: .875rem; outline: none; }
+    .search-wrap input:focus { ring: 2px; box-shadow: 0 0 0 2px rgba(79,70,229,.2); }
+    .search-wrap .icon { position: absolute; left: .75rem; top: 50%; transform: translateY(-50%); color: #737373; pointer-events: none; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; padding: .5rem 1rem; border-radius: 1rem; font-size: .875rem; font-weight: 500; cursor: pointer; border: 1px solid #e5e5e5; background: #fff; color: #262626; transition: background .15s; }
+    .btn:hover { background: #f5f5f5; }
+    .btn.primary { background: #4f46e5; color: #fff; border-color: #4f46e5; }
+    .btn.primary:hover { background: #4338ca; }
+    .card { border-radius: 1rem; border: 1px solid #e5e5e5; background: #fff; padding: 1rem; }
+    .card-title { font-weight: 600; color: #171717; }
+    .card-sub { font-size: .75rem; color: #737373; margin-top: .25rem; }
+    .badge { display: inline-flex; align-items: center; gap: .35rem; padding: .25rem .75rem; border-radius: 9999px; border: 1px solid #e5e5e5; background: rgba(245,245,245,.8); font-size: .75rem; font-weight: 500; color: #171717; }
+    .stat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 1rem; }
+    .stat { padding: 1rem; border-radius: 1rem; border: 1px solid #e5e5e5; background: #fff; }
+    .stat .label { font-size: .75rem; color: #737373; font-weight: 500; }
+    .stat .value { font-size: 1.25rem; font-weight: 600; color: #171717; margin-top: .25rem; }
+    .stat .sub { font-size: .75rem; color: #737373; margin-top: .25rem; }
+    .panel { border-radius: 1rem; border: 1px solid #e5e5e5; background: #fafafa; padding: 1rem; }
+    .panel-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; padding: .75rem; border-radius: 1rem; border: 1px solid #e5e5e5; background: #fff; margin-bottom: .5rem; }
+    .panel-row:last-child { margin-bottom: 0; }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+    .space-y-4 > * + * { margin-top: 1rem; }
+    .space-y-2 > * + * { margin-top: .5rem; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem; }
+    .drawer-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 40; opacity: 0; pointer-events: none; transition: opacity .18s; }
+    .drawer-overlay.open { opacity: 1; pointer-events: auto; }
+    .drawer { position: fixed; top: 0; right: 0; width: 100%; max-width: 560px; height: 100%; background: #fff; border-left: 1px solid #e5e5e5; box-shadow: -4px 0 24px rgba(0,0,0,.12); z-index: 50; transform: translateX(100%); transition: transform .18s; overflow: hidden; display: flex; flex-direction: column; }
+    .drawer.open { transform: translateX(0); }
+    .drawer-header { padding: 1rem; border-bottom: 1px solid #e5e5e5; display: flex; align-items: center; justify-content: space-between; }
+    .drawer-body { padding: 1rem; overflow: auto; flex: 1; }
+    .toast { position: fixed; bottom: 1rem; left: 50%; transform: translateX(-50%); padding: .75rem 1rem; border-radius: 1rem; background: #4f46e5; color: #fff; font-size: .875rem; z-index: 60; box-shadow: 0 10px 24px rgba(0,0,0,.15); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; }
+    .toast.show { opacity: 1; }
+    .progress-bar { height: .75rem; border-radius: 9999px; background: #e5e5e5; overflow: hidden; }
+    .progress-fill { height: 100%; background: #4f46e5; border-radius: 9999px; transition: width .35s; }
+    .text-warning { color: #b91c1c; }
+    .text-ok { color: #059669; }
+    .mb-2 { margin-bottom: .5rem; }
+    .mt-2 { margin-top: .5rem; }
+    .mt-3 { margin-top: .75rem; }
+    .mt-4 { margin-top: 1rem; }
+    .intel-card { margin-top: 1rem; padding: 1rem; border-radius: 1rem; border: 1px solid #e5e5e5; background: #fff; }
+    .campanhas-card { margin-top: 1rem; padding: 1rem; border-radius: 1rem; border: 1px solid #e5e5e5; background: #fafafa; }
+    .macro-tags { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .5rem; }
+    .macro-tag { padding: .25rem .75rem; border-radius: 9999px; border: 1px solid #e5e5e5; background: #fff; font-size: .75rem; font-weight: 600; cursor: pointer; }
+    .macro-tag.active { background: #4f46e5; color: #fff; border-color: #4f46e5; }
+    .kanban-scroll { overflow-x: auto; padding-bottom: 1rem; }
+    .kanban-inner { display: flex; gap: 2rem; min-width: max-content; }
+    .kanban-col { min-width: 16rem; }
+    .phase-card { padding: .75rem; border-radius: 1rem; border: 1px solid #e5e5e5; background: #fafafa; margin-bottom: .5rem; font-size: 11px; font-weight: 600; color: #404040; }
+    .seller-row { width: 100%; text-align: left; padding: .75rem; border-radius: 1rem; border: 1px solid #e5e5e5; background: #fafafa; margin-bottom: .5rem; cursor: pointer; display: flex; align-items: center; justify-content: space-between; }
+    .seller-row:hover { background: #f0f0f0; }
+    .vip-row { width: 100%; text-align: left; padding: .75rem; border-radius: 1rem; border: 1px solid #e5e5e5; background: #fafafa; margin-bottom: .5rem; cursor: pointer; }
+    .vip-row:hover { background: #f0f0f0; }
+    .lic-row { width: 100%; text-align: left; padding: 1rem; border-radius: 1rem; border: 1px solid #e5e5e5; background: #fafafa; margin-bottom: .5rem; cursor: pointer; }
+    .lic-row:hover { background: #f0f0f0; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="shell">
+      <div class="layout">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2>CRM MATCON</h2>
+              <div class="unit">Unidade Centro</div>
+              <div class="user">João Vendedor</div>
+            </div>
+            <button type="button" class="btn" onclick="toast('Trocar unidade (simulação)')">Trocar</button>
+          </div>
+          <nav class="nav">
+            <button type="button" class="nav-btn active" data-tab="cockpit"><span>📡</span> Cockpit</button>
+            <button type="button" class="nav-btn" data-tab="aliancas"><span>🤝</span> Alianças & Recompensas</button>
+            <button type="button" class="nav-btn" data-tab="performance"><span>📈</span> Performance</button>
+            <button type="button" class="nav-btn" data-tab="licitacoes"><span>📄</span> Licitações</button>
+            <button type="button" class="nav-btn" data-tab="vip"><span>👥</span> Clientes Elite VIP</button>
+            <button type="button" class="nav-btn" data-tab="kanban"><span>🏗</span> Kanban Obras</button>
+          </nav>
+          <div class="intel-card">
+            <div class="card-title">✨ Inteligência</div>
+            <div class="card-sub mt-2">Sugestão: priorize follow-up em <b>até 4h</b> para elevar conversão do time.</div>
+          </div>
+          <button type="button" class="btn w-full mt-3" style="text-align:left" onclick="setTab('campanhas'); toast('Agência de tráfego acionada (simulação)')">
+            <span>📢</span> Campanhas — Acione a empresa de tráfego
+          </button>
+        </aside>
+
+        <!-- Main -->
+        <main class="main">
+          <header class="main-header">
+            <div class="main-title-wrap">
+              <div class="breadcrumb">Dashboard • IA • Vendas</div>
+              <h1 id="page-title">Cockpit</h1>
+            </div>
+            <div class="search-row">
+              <div class="search-wrap">
+                <span class="icon">🔍</span>
+                <input type="text" id="search-seller" placeholder="Buscar vendedor..." />
+              </div>
+              <button type="button" class="btn" onclick="toast('Filtros abertos (simulação)')">⚙</button>
+            </div>
+          </header>
+
+          <div id="content-cockpit" class="tab-content active">
+            <div class="space-y-4">
+              <div class="stat-grid">
+                <div class="stat"><div class="label">Faturamento do mês</div><div class="value" id="kpi-total">R$ 330.500</div></div>
+                <div class="stat"><div class="label">Meta mensal</div><div class="value">R$ 480.000</div></div>
+                <div class="stat"><div class="label">% Atingimento</div><div class="value">69%</div></div>
+                <div class="stat"><div class="label">Orçamentos gerados</div><div class="value">182</div></div>
+                <div class="stat"><div class="label">Ticket médio loja</div><div class="value">R$ 1.816</div></div>
+              </div>
+              <div class="card">
+                <div class="card-title">Funil Comercial da Loja</div>
+                <div class="card-sub">Orçamento → Venda → Recorrência</div>
+                <div class="stat-grid mt-4">
+                  <div class="panel"><div class="card-sub">Orçamentos</div><div class="card-title mt-2">182</div></div>
+                  <div class="panel"><div class="card-sub">Conversão média</div><div class="card-title mt-2">41,5%</div></div>
+                  <div class="panel"><div class="card-sub">Vendas convertidas</div><div class="card-title mt-2">R$ 330.500</div></div>
+                </div>
+              </div>
+              <div class="grid-2">
+                <div class="card">
+                  <div class="card-title">Top 3 Vendedores</div>
+                  <div class="mt-3 space-y-2">
+                    <div class="panel-row"><span>#1 Ricardo Souza</span><strong>R$ 120.000</strong></div>
+                    <div class="panel-row"><span>#2 Ana Beatriz</span><strong>R$ 94.500</strong></div>
+                    <div class="panel-row"><span>#3 Marcos Silva</span><strong>R$ 71.200</strong></div>
+                  </div>
+                </div>
+                <div class="card">
+                  <div class="card-title">Alertas Comerciais</div>
+                  <span class="badge">✨ IA</span>
+                  <div class="card-sub mt-2">• 2 vendedores abaixo de 40% da meta<br>• 1 cliente VIP em risco de churn<br>• 5 orçamentos sem follow-up &gt; 48h</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="content-aliancas" class="tab-content">
+            <div class="space-y-4">
+              <div class="stat-grid">
+                <div class="stat"><div class="label">Vendas via parceiros</div><div class="value">R$ 467.000</div></div>
+                <div class="stat"><div class="label">Comissão total do mês</div><div class="value">R$ 18.458</div></div>
+                <div class="stat"><div class="label">% Receita via parceria</div><div class="value">141%</div></div>
+              </div>
+              <div class="card">
+                <div class="card-title">Profissionais parceiros MatCon</div>
+                <div class="card-sub">Receita gerada e comissão prevista para pagamento</div>
+                <div class="mt-4 space-y-2">
+                  <div class="panel-row"><div><div class="card-title">Arq. Paula Mendes</div><div class="card-sub">Arquiteta • Comissão: 5%</div></div><div style="text-align:right"><div class="card-sub">Vendas geradas</div><div class="card-title">R$ 78.000</div><div class="card-sub">Comissão: <b>R$ 3.900</b></div></div></div>
+                  <div class="panel-row"><div><div class="card-title">Eng. Carlos Lima</div><div class="card-sub">Engenheiro Civil • Comissão: 4%</div></div><div style="text-align:right"><div class="card-sub">Vendas geradas</div><div class="card-title">R$ 125.000</div><div class="card-sub">Comissão: <b>R$ 5.000</b></div></div></div>
+                  <div class="panel-row"><div><div class="card-title">Construtora Alpha</div><div class="card-sub">Construtora • Comissão: 3,5%</div></div><div style="text-align:right"><div class="card-sub">Vendas geradas</div><div class="card-title">R$ 210.000</div><div class="card-sub">Comissão: <b>R$ 7.350</b></div></div></div>
+                  <div class="panel-row"><div><div class="card-title">Design Studio Vértice</div><div class="card-sub">Designer Interiores • Comissão: 6%</div></div><div style="text-align:right"><div class="card-sub">Vendas geradas</div><div class="card-title">R$ 54.000</div><div class="card-sub">Comissão: <b>R$ 3.240</b></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="content-performance" class="tab-content">
+            <div class="space-y-4">
+              <div class="stat-grid">
+                <div class="stat"><div class="label">Orçamentos Enviados</div><div class="value">R$ 850.000</div></div>
+                <div class="stat"><div class="label">Vendas Realizadas</div><div class="value">R$ 320.000</div></div>
+                <div class="stat"><div class="label">Taxa de Conversão</div><div class="value">37,6%</div></div>
+                <div class="stat"><div class="label">Ticket Médio</div><div class="value">R$ 4.250</div></div>
+              </div>
+              <div class="card">
+                <div class="card-title">Vendedores (clique para ver detalhe)</div>
+                <div id="performance-list" class="mt-3 space-y-2"></div>
+              </div>
+              <div class="card">
+                <div class="card-title">Insight da IA</div>
+                <span class="badge">✨ IA</span>
+                <div class="card-sub mt-2">Priorize follow-up em até <b>4h</b> para orçamentos em fases críticas.</div>
+              </div>
+            </div>
+          </div>
+
+          <div id="content-seller" class="tab-content">
+            <div class="space-y-4">
+              <div class="flex items-center gap-2">
+                <button type="button" class="btn" onclick="setTab('performance'); setSelectedSeller(null)">← Voltar</button>
+                <span class="card-sub">Detalhe do vendedor</span>
+              </div>
+              <div id="seller-detail-area"></div>
+            </div>
+          </div>
+
+          <div id="content-licitacoes" class="tab-content">
+            <div class="space-y-4">
+              <div class="card">
+                <div class="flex items-center justify-between flex-wrap gap-2">
+                  <div><div class="card-title">Radar de Licitações</div><div class="card-sub">Scanner regional • 2 editais</div></div>
+                  <button type="button" class="btn" onclick="toast('Scanner atualizado (simulação)')">Atualizar scanner</button>
+                </div>
+                <div class="mt-4 grid-2" id="licitacoes-list"></div>
+              </div>
+            </div>
+          </div>
+
+          <div id="content-vip" class="tab-content">
+            <div class="space-y-4">
+              <div class="stat-grid">
+                <div class="stat"><div class="label">Ticket Médio Recorrente</div><div class="value">R$ 4.850</div></div>
+                <div class="stat"><div class="label">Retenção (Churn)</div><div class="value">82%</div></div>
+                <div class="stat"><div class="label">Alertas Ativos</div><div class="value">3</div></div>
+              </div>
+              <div class="card">
+                <div class="flex items-center justify-between flex-wrap gap-2">
+                  <div><div class="card-title">Clientes Elite VIP</div><div class="card-sub">Gestão de recorrência • níveis e alertas</div></div>
+                  <button type="button" class="btn" onclick="toast('Regras VIP abertas (simulação)')">Regras</button>
+                </div>
+                <div id="vip-list" class="mt-4 space-y-2"></div>
+              </div>
+            </div>
+          </div>
+
+          <div id="content-kanban" class="tab-content">
+            <div class="space-y-4">
+              <div class="card">
+                <div class="card-sub mb-2">Macro fases — Clique para ver clientes</div>
+                <div class="macro-tags" id="macro-tags"></div>
+                <div id="macro-detail"></div>
+              </div>
+              <div class="kanban-scroll">
+                <div class="kanban-inner" id="kanban-cols"></div>
+              </div>
+            </div>
+          </div>
+
+          <div id="content-campanhas" class="tab-content">
+            <div class="space-y-4">
+              <div class="stat-grid">
+                <div class="stat"><div class="label">Leads no mês</div><div class="value">238</div><div class="sub">Meta: 300</div></div>
+                <div class="stat"><div class="label">Custo por lead (CPL)</div><div class="value">R$ 38</div><div class="sub">Meta: R$ 35</div></div>
+                <div class="stat"><div class="label">Orçamentos a partir de campanhas</div><div class="value">74</div><div class="sub">Conv. em venda: 31%</div></div>
+                <div class="stat"><div class="label">Receita atribuída</div><div class="value">R$ 112.000</div><div class="sub">ROI (simulado): 4,2x</div></div>
+              </div>
+              <div class="card">
+                <div class="flex items-center justify-between flex-wrap gap-3">
+                  <div><div class="card-title">Campanhas regionais & promoções</div><div class="card-sub">Acione a agência para criar peças, segmentação e landing + WhatsApp.</div></div>
+                  <button type="button" class="btn primary" onclick="toast('Briefing enviado para agência (simulação)')">📢 Acionar agência</button>
+                </div>
+                <div class="grid-2 mt-4">
+                  <div class="campanhas-card"><div class="card-sub">Região alvo</div><div class="card-title mt-2">Raio 8 km • Unidade Centro</div><div class="card-sub mt-2">Segmentos</div><span class="badge">Construtoras</span> <span class="badge">Arquitetos</span> <span class="badge">Reformas</span><br><button type="button" class="btn mt-3" onclick="toast('Segmentação ajustada (simulação)')">Ajustar segmentação</button></div>
+                  <div class="campanhas-card"><div class="card-sub">Promoção ativa</div><div class="card-title mt-2">"Kit Hidráulica" com bônus</div><div class="card-sub mt-2">Objetivo: Gerar visita na loja e orçamentos em 24h.</div><div class="mt-3"><button type="button" class="btn primary" onclick="toast('Criativo aprovado (simulação)')">Aprovar criativo</button> <button type="button" class="btn" onclick="toast('Oferta trocada (simulação)')">Trocar oferta</button></div></div>
+                  <div class="campanhas-card"><div class="card-sub">Públicos recomendados (IA)</div><div class="card-title mt-2">Alta intenção • Obra em andamento</div><div class="mt-2 space-y-2"><div class="flex justify-between"><span>"Reforma" + "Material de construção"</span><span class="badge">Top</span></div><div class="flex justify-between"><span>Arquitetos/Designers (lookalike)</span><span class="badge">+ ROI</span></div><div class="flex justify-between"><span>Retargeting WhatsApp (30d)</span><span class="badge">Urgente</span></div></div><button type="button" class="btn mt-3" onclick="toast('Plano de mídia gerado (simulação)')">Gerar plano de mídia</button></div>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-title">Checklist de execução</div>
+                <div class="card-sub mt-2">O que a agência faz ao clicar em "Acionar".</div>
+                <div class="grid-2 mt-3">
+                  <div class="panel">• Criar criativos (imagem/vídeo) + copies</div>
+                  <div class="panel">• Configurar segmentação por raio e interesses</div>
+                  <div class="panel">• Landing page + CTA WhatsApp</div>
+                  <div class="panel">• A/B de oferta (2 variações)</div>
+                  <div class="panel">• Integração leads → CRM MatCon</div>
+                  <div class="panel">• Relatório semanal de performance</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+  </div>
+
+  <!-- Drawer -->
+  <div id="drawer-overlay" class="drawer-overlay" onclick="closeDrawer()"></div>
+  <div id="drawer" class="drawer">
+    <div class="drawer-header">
+      <strong id="drawer-title">Detalhe</strong>
+      <button type="button" class="btn" onclick="closeDrawer()">Fechar</button>
+    </div>
+    <div id="drawer-body" class="drawer-body"></div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const money = (n) => (n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+    const sellers = [
+      { id: 's-ricardo', name: 'Ricardo Souza', budgetsSent: 64, meta: 150000, realized: 120000, winRate: 52, convTarget: 48, categories: [{ name: 'Cimento & Agregados', share: 28 }, { name: 'Hidráulica', share: 22 }, { name: 'Acabamento', share: 18 }], maxSale: { title: 'Obra Escola Dom Bosco', value: 42000 }, minSale: { title: 'Reposição LED balcão', value: 850 }, vipInteractions: [{ code: 'RA', last: 'há 3 dias', note: 'Retornar em 15 dias' }, { code: 'ME', last: 'há 12 dias', note: 'Ligar hoje (em atraso)' }] },
+      { id: 's-ana', name: 'Ana Beatriz', budgetsSent: 51, meta: 130000, realized: 94500, winRate: 45, convTarget: 48, categories: [{ name: 'Revestimentos', share: 24 }, { name: 'Tintas', share: 20 }], maxSale: { title: 'Residencial Alpha', value: 31500 }, minSale: { title: 'Fita veda rosca', value: 22 }, vipInteractions: [{ code: 'JC', last: 'ontem', note: 'Retornar em 30 dias' }] },
+      { id: 's-marcos', name: 'Marcos Silva', budgetsSent: 39, meta: 110000, realized: 71200, winRate: 38, convTarget: 45, categories: [{ name: 'Elétrica', share: 26 }, { name: 'Iluminação', share: 18 }], maxSale: { title: 'Bento Soluções — Retrofit', value: 19800 }, minSale: { title: 'Tomada 10A', value: 14 }, vipInteractions: [{ code: 'BS', last: 'há 2 dias', note: 'Retornar em 7 dias' }] },
+      { id: 's-juliana', name: 'Juliana Lima', budgetsSent: 28, meta: 90000, realized: 44800, winRate: 31, convTarget: 40, categories: [{ name: 'Cimento & Agregados', share: 22 }, { name: 'Argamassas', share: 18 }], maxSale: { title: 'Obra Vila Nova', value: 12450 }, minSale: { title: 'Broxa', value: 35 }, vipInteractions: [{ code: 'ME', last: 'há 9 dias', note: 'Ligar hoje (em atraso)' }] }
+    ];
+    const vip = [
+      { code: 'JC', name: 'João Construtora LTDA', freq: 'Compras Mensais', level: 'BLACK', value: 152000, risk: 'OK', currentPhase: 'HIDRÁULICA', quotesSent: 18, salesRealized: 132000, avgTicket: 9850, topProducts: [{ name: 'Cimento CP-II', share: 22 }, { name: 'Tubos PVC 100mm', share: 16 }] },
+      { code: 'RA', name: 'Reforma & Arte (Arq. Paula)', freq: 'Compras Quinzenais', level: 'SILVER', value: 84000, risk: 'OK', currentPhase: 'REBOCO', quotesSent: 11, salesRealized: 61500, avgTicket: 4250, topProducts: [{ name: 'Massa corrida', share: 18 }, { name: 'Tinta acrílica premium', share: 17 }] },
+      { code: 'ME', name: 'Mestre Edmilson Obras', freq: '20 dias sem compra', level: 'GOLD', value: 67000, risk: 'RISCO', currentPhase: 'FUNDAÇÃO', quotesSent: 7, salesRealized: 38400, avgTicket: 3150, topProducts: [{ name: 'Cimento CP-II', share: 26 }, { name: 'Areia', share: 15 }] },
+      { code: 'BS', name: 'Bento Soluções Prediais', freq: 'Compras Semanais', level: 'BLACK', value: 110000, risk: 'OK', currentPhase: 'ELÉTRICA', quotesSent: 14, salesRealized: 89500, avgTicket: 5400, topProducts: [{ name: 'Cabo flex (mix)', share: 21 }, { name: 'Disjuntores', share: 15 }] }
+    ];
+    const licitations = [
+      { id: 'edital-045-2026', org: 'Prefeitura Municipal', title: 'Reforma da Escola Municipal Dom Bosco', value: 245000, deliveryDays: 15, bairro: 'Centro', match: 92, margin: 0.28, items: [{ name: 'Piso Porcelanato 60x60', qty: '450 m²' }, { name: 'Tinta Acrílica Premium', qty: '120 Latas' }], desc: 'Revitalização completa: pisos, pintura e revisão hidráulica.' },
+      { id: 'edital-011-2026', org: 'Câmara de Vereadores', title: 'Manutenção do Sistema Elétrico e Iluminação', value: 89400, deliveryDays: 8, bairro: 'Industrial', match: 78, margin: 0.22, items: [{ name: 'Cabos elétricos (mix)', qty: '1 lote' }, { name: 'Disjuntores', qty: '60 Unid.' }], desc: 'Revisão de circuitos e modernização de iluminação.' }
+    ];
+    const macroPhases = [
+      { group: 'FASE ESTRUTURAL (FASE CINZA)', phases: ['SERVIÇOS PRELIMINARES', 'MURO DE CONTENÇÃO', 'INFRAESTRUTURA', 'REBOCO', 'ALVENARIA E FECHAMENTOS'] },
+      { group: 'FASE COBERTURA & ENVOLTÓRIA', phases: ['COBERTURA', 'MURO DIVISAS'] },
+      { group: 'FASE INSTALAÇÕES', phases: ['INSTALAÇÃO HIDROSSANITARIA', 'INSTALAÇÃO ELÉTRICA', 'HIDRÁULICA', 'ELÉTRICA'] },
+      { group: 'FASE REVESTIMENTOS & ACABAMENTOS', phases: ['REVESTIMENTOS PISOS', 'PINTURA', 'REBOCO'] },
+      { group: 'FASE ESQUADRIAS & METAIS', phases: ['JANELAS', 'PORTAS'] }
+    ];
+
+    let currentTab = 'cockpit';
+    let selectedSeller = null;
+    let selectedMacro = null;
+
+    const titles = { cockpit: 'Cockpit', aliancas: 'Alianças & Recompensas', performance: 'Performance', seller: 'Vendedor', licitacoes: 'Licitações', vip: 'Clientes Elite VIP', kanban: 'Kanban Obras', campanhas: 'Campanhas' };
+
+    function setTab(tab) {
+      currentTab = tab;
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+      const content = document.getElementById('content-' + tab);
+      const btn = document.querySelector('.nav-btn[data-tab="' + tab + '"]');
+      if (content) content.classList.add('active');
+      if (btn) btn.classList.add('active');
+      document.getElementById('page-title').textContent = tab === 'seller' && selectedSeller ? selectedSeller.name : (titles[tab] || tab);
+      if (tab === 'performance') renderPerformanceList();
+      if (tab === 'seller' && selectedSeller) renderSellerDetail();
+      if (tab === 'licitacoes') renderLicitacoes();
+      if (tab === 'vip') renderVipList();
+      if (tab === 'kanban') renderKanban();
+    }
+
+    function setSelectedSeller(s) {
+      selectedSeller = s;
+      if (currentTab === 'seller') {
+        document.getElementById('page-title').textContent = s ? s.name : 'Performance';
+        renderSellerDetail();
+      }
+    }
+
+    function renderPerformanceList() {
+      const q = (document.getElementById('search-seller').value || '').trim().toLowerCase();
+      const list = sellers.filter(s => !q || s.name.toLowerCase().includes(q));
+      list.sort((a, b) => b.winRate - a.winRate);
+      const html = list.map((v, i) => '<button type="button" class="seller-row" data-id="' + v.id + '"><div><span class="card-sub">#' + (i + 1) + '</span> <span class="card-title">' + v.name + '</span>' + (i === 0 ? ' <span class="badge">MVP</span>' : '') + '</div><div class="card-title">' + v.winRate + '%</div></button>').join('');
+      document.getElementById('performance-list').innerHTML = html;
+      document.getElementById('performance-list').querySelectorAll('.seller-row').forEach(el => {
+        el.onclick = () => { setSelectedSeller(sellers.find(s => s.id === el.dataset.id)); setTab('seller'); };
+      });
+    }
+
+    function renderSellerDetail() {
+      const area = document.getElementById('seller-detail-area');
+      if (!selectedSeller) { area.innerHTML = '<p class="card-sub">Selecione um vendedor em <b>Performance</b>.</p>'; return; }
+      const s = selectedSeller;
+      const pctMeta = Math.round((s.realized / Math.max(1, s.meta)) * 100);
+      let html = '<div class="stat-grid">';
+      html += '<div class="stat"><div class="label">Orçamentos enviados</div><div class="value">' + s.budgetsSent + '</div></div>';
+      html += '<div class="stat"><div class="label">Meta do mês</div><div class="value">' + money(s.meta) + '</div></div>';
+      html += '<div class="stat"><div class="label">Realizado</div><div class="value">' + money(s.realized) + '</div></div>';
+      html += '<div class="stat"><div class="label">% da meta</div><div class="value">' + pctMeta + '%</div></div>';
+      html += '<div class="stat"><div class="label">Taxa de conversão</div><div class="value">' + s.winRate + '% <span class="card-sub">(Meta: ' + s.convTarget + '%)</span></div></div></div>';
+      html += '<div class="card mt-4"><div class="card-title">Acompanhamento da meta</div><div class="progress-bar mt-2"><div class="progress-fill" style="width:' + Math.min(100, pctMeta) + '%"></div></div><div class="card-sub mt-2">Realizado: <b>' + money(s.realized) + '</b> • Meta: <b>' + money(s.meta) + '</b></div></div>';
+      html += '<div class="grid-2 mt-4"><div class="card"><div class="card-title">Principais categorias vendidas</div>';
+      s.categories.forEach(c => { html += '<div class="panel-row"><span>' + c.name + '</span><strong>' + c.share + '%</strong></div>'; });
+      html += '</div><div class="card"><div class="card-title">Maior e menor venda</div><div class="panel-row"><div><div class="card-sub">Maior</div><div class="card-title">' + s.maxSale.title + '</div><div class="value">' + money(s.maxSale.value) + '</div></div></div><div class="panel-row"><div><div class="card-sub">Menor</div><div class="card-title">' + s.minSale.title + '</div><div class="value">' + money(s.minSale.value) + '</div></div></div></div></div>';
+      html += '<div class="card mt-4"><div class="card-title">Interações com Clientes VIP</div><div class="mt-3 space-y-2">';
+      s.vipInteractions.forEach(it => {
+        const client = vip.find(v => v.code === it.code);
+        html += '<div class="panel-row"><div><div class="card-title">' + (client ? client.name : it.code) + '</div><div class="card-sub">Último: ' + it.last + ' • ' + it.note + '</div></div><div><button type="button" class="btn primary" onclick="toast(\'Contatando (simulação)\')">Contatar</button> <button type="button" class="btn" onclick="toast(\'Follow-up agendado (simulação)\')">Follow-up</button></div></div>';
+      });
+      html += '</div></div>';
+      area.innerHTML = html;
+    }
+
+    function renderLicitacoes() {
+      document.getElementById('licitacoes-list').innerHTML = licitations.map(l => 
+        '<button type="button" class="lic-row" onclick="openLic(\'' + l.id + '\')"><div><div class="card-sub">' + l.org + '</div><div class="card-title mt-2">' + l.title + '</div><div class="card-sub mt-2">Entrega em ' + l.deliveryDays + ' dias • ' + l.bairro + '</div></div><div style="text-align:right"><div class="card-title">' + money(l.value) + '</div><div class="card-sub">' + l.match + '% match</div></div></button>'
+      ).join('');
+    }
+
+    function openLic(id) {
+      const l = licitations.find(x => x.id === id);
+      if (!l) return;
+      const lucro = Math.round(l.value * l.margin);
+      document.getElementById('drawer-title').textContent = l.title;
+      document.getElementById('drawer-body').innerHTML = '<div class="space-y-4">' +
+        '<div><span class="badge">🏛 ' + l.org + '</span> <span class="badge">📍 ' + l.bairro + '</span> <span class="badge">✨ ' + l.match + '% match</span></div>' +
+        '<div class="card"><div class="card-sub">' + l.desc + '</div><div class="stat-grid mt-2"><div class="stat"><div class="label">Valor do edital</div><div class="value">' + money(l.value) + '</div></div><div class="stat"><div class="label">Entrega</div><div class="value">' + l.deliveryDays + ' dias</div></div></div></div>' +
+        '<div class="card"><div class="card-title">Materiais estimados</div>' + l.items.map(it => '<div class="panel-row"><span>' + it.name + '</span><strong>' + it.qty + '</strong></div>').join('') + '</div>' +
+        '<div class="card"><div class="card-title">Análise de lucro</div><div class="card-sub">Margem: <b>' + Math.round(l.margin * 100) + '%</b> • Lucro bruto estimado: <b>' + money(lucro) + '</b></div></div>' +
+        '<div class="grid-2"><button type="button" class="btn" onclick="toast(\'Edital baixado (simulação)\')">Baixar edital</button><button type="button" class="btn primary" onclick="toast(\'Proposta gerada (simulação)\')">Gerar proposta</button></div></div>';
+      document.getElementById('drawer').classList.add('open');
+      document.getElementById('drawer-overlay').classList.add('open');
+    }
+
+    function renderVipList() {
+      document.getElementById('vip-list').innerHTML = vip.map(c => 
+        '<button type="button" class="vip-row" onclick="openVip(\'' + c.code + '\')"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:1rem"><div><div style="display:flex;align-items:center;gap:.5rem"><span class="card-title">' + c.code + '</span> <span class="card-title">' + c.name + '</span></div><div class="card-sub mt-2">' + c.freq + '</div></div><div style="text-align:right"><span class="badge">' + c.level + '</span><div class="card-title mt-2">' + money(c.value) + '</div>' + (c.risk === 'RISCO' ? '<div class="card-sub text-warning">⚠ alerta</div>' : '') + '</div></div></button>'
+      ).join('');
+    }
+
+    function openVip(code) {
+      const c = vip.find(x => x.code === code);
+      if (!c) return;
+      document.getElementById('drawer-title').textContent = c.name + ' • ' + c.level;
+      document.getElementById('drawer-body').innerHTML = '<div class="space-y-4">' +
+        '<div><span class="badge">🏆 Level ' + c.level + '</span> <span class="badge">' + money(c.value) + '</span> <span class="badge">' + c.freq + '</span> <span class="badge">Fase: ' + c.currentPhase + '</span></div>' +
+        '<div class="stat-grid"><div class="stat"><div class="label">Orçamentos enviados</div><div class="value">' + c.quotesSent + '</div></div><div class="stat"><div class="label">Vendas realizadas</div><div class="value">' + money(c.salesRealized) + '</div></div><div class="stat"><div class="label">Ticket médio</div><div class="value">' + money(c.avgTicket) + '</div></div><div class="stat"><div class="label">Status</div><div class="value">' + (c.risk === 'RISCO' ? '⚠ em alerta' : 'ok') + '</div></div></div>' +
+        '<div class="card"><div class="card-title">Produtos mais comprados</div>' + c.topProducts.map(p => '<div class="panel-row"><span>' + p.name + '</span><strong>' + p.share + '%</strong></div>').join('') + '<button type="button" class="btn mt-3" onclick="toast(\'Carrinho sugerido criado (simulação)\')">Sugerir compra</button></div>' +
+        '<div class="card"><div class="card-title">Ação recomendada pela IA</div><div class="card-sub mt-2">Priorize contato nas próximas <b>4h</b> e gere orçamento rápido no padrão da fase <b>' + c.currentPhase + '</b>.</div><div class="mt-3"><button type="button" class="btn primary" onclick="toast(\'Contatando (simulação)\')">Contatar</button> <button type="button" class="btn" onclick="toast(\'Orçamento rápido criado (simulação)\')">Orçamento rápido</button> <button type="button" class="btn" onclick="toast(\'Follow-up agendado (simulação)\')">Follow-up</button></div></div></div>';
+      document.getElementById('drawer').classList.add('open');
+      document.getElementById('drawer-overlay').classList.add('open');
+    }
+
+    function renderKanban() {
+      const resolveMacro = (phase) => {
+        const p = (phase || '').toUpperCase();
+        if (p.includes('FUNDA') || p.includes('REBOCO') || p.includes('ALVEN')) return macroPhases[0].group;
+        if (p.includes('HIDR') || p.includes('ELÉTR') || p.includes('ELETR')) return macroPhases[2].group;
+        if (p.includes('COBERT')) return macroPhases[1].group;
+        if (p.includes('PINT') || p.includes('REVEST')) return macroPhases[3].group;
+        return macroPhases[0].group;
+      };
+      const obras = vip.map(v => ({ ...v, macro: resolveMacro(v.currentPhase) }));
+      const macroStats = macroPhases.map(m => ({ ...m, list: obras.filter(o => o.macro === m.group), count: obras.filter(o => o.macro === m.group).length, total: obras.filter(o => o.macro === m.group).reduce((acc, o) => acc + o.value, 0) }));
+      document.getElementById('macro-tags').innerHTML = macroStats.map(m => '<button type="button" class="macro-tag' + (selectedMacro === m.group ? ' active' : '') + '" data-macro="' + m.group.replace(/"/g, '&quot;') + '">' + m.group + ' <span>' + m.count + '</span></button>').join('');
+      document.getElementById('macro-tags').querySelectorAll('.macro-tag').forEach(btn => {
+        btn.onclick = () => toggleMacro(btn.getAttribute('data-macro'));
+      });
+      let detailHtml = '';
+      if (selectedMacro) {
+        const sel = macroStats.find(m => m.group === selectedMacro);
+        if (sel) detailHtml = '<div class="card mt-4"><div class="card-title">' + sel.group + '</div><div class="card-sub">' + sel.count + ' clientes • Total comprado: <b>' + money(sel.total) + '</b></div><div class="mt-3 space-y-2">' + sel.list.map(o => '<div class="panel-row"><div><div class="card-title">' + o.name + '</div><div class="card-sub">' + o.freq + ' • Fase: ' + o.currentPhase + '</div></div><div style="text-align:right"><div class="card-sub">Comprou</div><div class="card-title">' + money(o.value) + '</div><button type="button" class="btn primary mt-2" onclick="toast(\'Ação agendada (simulação)\')">Retornar em 15 dias</button></div></div>').join('') + '</div></div>';
+      }
+      document.getElementById('macro-detail').innerHTML = detailHtml;
+      document.getElementById('kanban-cols').innerHTML = macroPhases.map(macro => '<div class="kanban-col"><div class="card-sub mb-2">' + macro.group + '</div>' + macro.phases.slice(0, 3).map(phase => '<div class="phase-card">' + phase + '</div><div class="space-y-2">' + obras.filter(o => (o.currentPhase || '').toUpperCase() === phase.toUpperCase()).map(o => '<div class="panel"><div class="card-title">' + o.name + '</div><div class="card-sub">' + money(o.value) + '</div><div class="card-sub">' + o.freq + '</div></div>').join('') + '</div>').join('') + '</div>').join('');
+    }
+
+    function toggleMacro(group) {
+      selectedMacro = selectedMacro === group ? null : group;
+      renderKanban();
+    }
+
+    function closeDrawer() {
+      document.getElementById('drawer').classList.remove('open');
+      document.getElementById('drawer-overlay').classList.remove('open');
+    }
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(window._toastT);
+      window._toastT = setTimeout(() => el.classList.remove('show'), 1500);
+    }
+
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => setTab(btn.dataset.tab));
+    });
+    document.getElementById('search-seller').addEventListener('input', () => { if (currentTab === 'performance') renderPerformanceList(); });
+    renderPerformanceList();
+    renderLicitacoes();
+    renderVipList();
+    if (currentTab === 'kanban') renderKanban();
+  </script>
+</body>
+</html>
